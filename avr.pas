@@ -946,6 +946,8 @@ begin
          if (res <> 0) then
             fSREG[S_Z] := false;
          fSREG[S_N] := odd(res shr 7);
+         fSREG[S_H] := get_sub_carry(res, vr, k, 3);
+         fSREG[S_V] := get_sub_overflow(res, vr, k);
          fSREG[S_C] := ((k + ord(fSREG[S_C])) > vr);
          fSREG[S_S] := fSREG[S_N] xor fSREG[S_V];
       end;
@@ -958,6 +960,8 @@ begin
          SetGPR(r, res);
          fSREG[S_Z] := (res = 0);
          fSREG[S_N] := odd(res shr 7);
+         fSREG[S_H] := get_sub_carry(res, vr, k, 3);
+         fSREG[S_V] := get_sub_overflow(res, vr, k);
          fSREG[S_C] := (k > vr);
          fSREG[S_S] := fSREG[S_N] xor fSREG[S_V];
       end;
