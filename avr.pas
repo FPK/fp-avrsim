@@ -503,7 +503,7 @@ end;
 
 function TAvr.Pop24(): dword;
 var
-   res: word;
+   res: dword;
 begin
    res := Pop8() shl 16;
    res := res or (Pop8() shl 8);
