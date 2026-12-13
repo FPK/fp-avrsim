@@ -1764,9 +1764,12 @@ begin
 end;
 
 procedure TAvr.SPM;
+var
+   z: word;
 begin
-   fFLASH[(fData[R_ZL] shl 8)+fData[R_ZH]] := fData[0];
-   fFLASH[(fData[R_ZL] shl 8)+fData[R_ZH]+1] := fData[1];
+   z := fData[R_ZL] or (fData[R_ZH] shl 8);
+   fFLASH[z] := fData[0];
+   fFLASH[z + 1] := fData[1];
 end;
 
 procedure TAvr.Step(Count: longint);
