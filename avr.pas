@@ -96,6 +96,8 @@ type
     function GetFlash(AIndex: longint): byte;
     function GetSREG: byte;
     procedure SetAVR6(AValue : boolean);
+    procedure SetIoStart(AValue: word);
+    procedure UpdateExtendedRegAddresses;
     procedure SetData(AIndex: longint; AValue: byte);
     procedure SetFlash(AIndex: longint; AValue: byte);
 
@@ -180,7 +182,7 @@ type
     property flashSize: dword read getFlashSize;
     property ramSize: dword read getRamSize;
     property ramStart: word read fSRamStart write fSRamStart;
-    property ioStart: word read fIoStart write fIoStart;
+    property ioStart: word read fIoStart write SetIoStart;
     property EEPROMsize: word read getEEPROMSize;
     property DataWatchBreak: boolean read fDataWatchBreak;
     property DataWatchAddress: longword read fDataWatchAddress;
@@ -198,6 +200,8 @@ const
    R_ZH = $1F;
 
    // The I/O offset does not apply to avrxmega3 or avrtiny
+   R_RAMPZ = $3B;
+   R_EIND = $3C;
    R_SPL  = $3D;
    R_SPH  = $3E;
    R_SREG = $3F;
@@ -242,6 +246,25 @@ begin
     fPCMask:=$3fffff
   else
     fPCMask:=$ffff;
+  UpdateExtendedRegAddresses;
+end;
+
+procedure TAvr.SetIoStart(AValue: word);
+begin
+  fIoStart := AValue;
+  UpdateExtendedRegAddresses;
+end;
+
+procedure TAvr.UpdateExtendedRegAddresses;
+begin
+  // Data addresses of RAMPZ and EIND, 0 if the device has none.
+  // Flash is larger than 64 KiB, so ELPM (RAMPZ) is always available;
+  // EIND only exists with a 22 bit PC.
+  fRAMPZ := R_RAMPZ + fIoStart;
+  if GetAVR6 then
+    fEIND := R_EIND + fIoStart
+  else
+    fEIND := 0;
 end;
 
 procedure TAvr.SetFlash(AIndex: longint; AValue: byte);
@@ -1109,7 +1132,7 @@ begin
                begin // EICALL Indirect Call to Subroutine 1001 0101 0001 1001 bit 8 is 'push pc'
                   e := opcode and $10;
                   p := opcode and $100;
-                  if (e and (not fEIND)) <> 0 then
+                  if (e <> 0) and (fEIND = 0) then
                      InvalidOpcode();
                   z := fData[R_ZL] or (fData[R_ZH] shl 8);
                   if (e <> 0) then
@@ -1198,7 +1221,7 @@ begin
                      $9006,
                      $9007:
                      begin // ELPM Extended Load Program Memory 1001 000d dddd 01oo
-                        if (not fRAMPZ) <> 0 then
+                        if fRAMPZ = 0 then
                            InvalidOpcode();
                         z := fData[R_ZL] or (fData[R_ZH] shl 8) or (fData[fRAMPZ] shl 16);
                         r := (opcode shr 4) and $1f;
@@ -1976,6 +1999,7 @@ begin
 
    fSRamStart := $100;  // previous hardcoded value, change to specific MCU value
    fIoStart := 32;      // previous hardcoded value, change for avrxmega or AVRrc
+   UpdateExtendedRegAddresses;
 
    fEEPROM := TEEPROM.Create(self, AEEPROMSize);
    // Indexed by data address, so it also covers the 32 core registers.
