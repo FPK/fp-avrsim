@@ -111,6 +111,7 @@ type
     function GetIO(r: word; var v: byte): boolean;
     function SetIO(r, v: byte): boolean;
     procedure SetReg(r, v: byte);inline;
+    procedure SetGPR(r, v: byte);inline;
 
     function GetRAM(addr: word): byte;
     procedure SetRAM(addr: word; v: byte);
@@ -394,6 +395,15 @@ begin
    end
    else
       fData[r] := v;
+end;
+
+{
+ * Write one of the general purpose registers r0..r31. They are plain
+ * storage, so skip the SREG and I/O dispatch done by SetReg.
+ }
+procedure TAvr.SetGPR(r, v: byte);inline;
+begin
+   fData[r] := v;
 end;
 
 {
@@ -682,7 +692,7 @@ begin
                      begin
                         //fState('add %s[%02x], %s[%02x] := %02x\n', avr_regname(d), vd, avr_regname(r), vr, res);
                      end;
-                     SetReg(d, res);
+                     SetGPR(d, res);
                      fSREG[S_Z] := (res = 0);
                      fSREG[S_H] := get_add_carry(res, vd, vr, 3);
                      fSREG[S_V] := get_add_overflow(res, vd, vr);
@@ -695,7 +705,7 @@ begin
                      get_r_d_10(opcode, r, d, vd, vr);
                      res := byte(vd - vr - ord(fSREG[S_C]));
                      //fState('sbc %s[%02x], %s[%02x] := %02x\n', avr_regname(d), fData[d], avr_regname(r), fData[r], res);
-                     SetReg(d, res);
+                     SetGPR(d, res);
                      if (res <> 0) then
                         fSREG[S_Z] := false;
                      fSREG[S_H] := get_sub_carry(res, vd, vr, 3);
@@ -711,8 +721,8 @@ begin
                            d := ((opcode shr 4) and $f) shl 1;
                            r := ((opcode) and $f) shl 1;
                            //fState('movw %s:%s, %s:%s[%02x%02x]\n', avr_regname(d), avr_regname(d+1), avr_regname(r), avr_regname(r+1), fData[r+1], fData[r]);
-                           SetReg(d, fData[r]);
-                           SetReg(d + 1, fData[r + 1]);
+                           SetGPR(d, fData[r]);
+                           SetGPR(d + 1, fData[r + 1]);
                         end;
                         $0200:
                         begin // MULS – Multiply Signed 0000 0010 dddd rrrr
@@ -720,8 +730,8 @@ begin
                            d := 16 + ((opcode shr 4) and $f);
                            res16 := shortint(fData[r]) * shortint(fData[d]);
                            //fState('muls %s[%d], %s[%02x] := %d\n', avr_regname(d), shortint(fData[d]), avr_regname(r), shortint(fData[r]), res);
-                           SetReg(0, res16);
-                           SetReg(1, res16 shr 8);
+                           SetGPR(0, res16);
+                           SetGPR(1, res16 shr 8);
                            fSREG[S_C] := odd(res16 shr 15);
                            fSREG[S_Z] := (res16 = 0);
                            Inc(cycle);
@@ -759,8 +769,8 @@ begin
                            end;
                            Inc(cycle);
                            //fState('%s %s[%d], %s[%02x] := %d\n', name, avr_regname(d), shortint(fData[d]), avr_regname(r), shortint(fData[r]), res16);
-                           SetReg(0, res16);
-                           SetReg(1, res16 shr 8);
+                           SetGPR(0, res16);
+                           SetGPR(1, res16 shr 8);
                            fSREG[S_C] := odd(c);
                            fSREG[S_Z] := (res16 = 0);
                         end;
@@ -779,7 +789,7 @@ begin
                get_r_d_10(opcode, r, d, vd, vr);
                res := byte(vd - vr);
                //fState('sub %s[%02x], %s[%02x] := %02x\n', avr_regname(d), vd, avr_regname(r), vr, res);
-               SetReg(d, res);
+               SetGPR(d, res);
                fSREG[S_Z] := (res = 0);
                fSREG[S_H] := get_sub_carry(res, vd, vr, 3);
                fSREG[S_V] := get_sub_overflow(res, vd, vr);
@@ -832,7 +842,7 @@ begin
                begin
                   //fState('addc %s[%02x], %s[%02x] := %02x\n', avr_regname(d), fData[d], avr_regname(r), fData[r], res);
                end;
-               SetReg(d, res);
+               SetGPR(d, res);
                fSREG[S_Z] := (res = 0);
                fSREG[S_H] := get_add_carry(res, vd, vr, 3);
                fSREG[S_V] := get_add_overflow(res, vd, vr);
@@ -859,7 +869,7 @@ begin
                begin
                   //fState('and %s[%02x], %s[%02x] := %02x\n', avr_regname(d), vd, avr_regname(r), vr, res);
                end;
-               SetReg(d, res);
+               SetGPR(d, res);
                fSREG[S_Z] := (res = 0);
                fSREG[S_N] := odd(res shr 7);
                fSREG[S_V] := false;
@@ -877,7 +887,7 @@ begin
                begin
                   //fState('eor %s[%02x], %s[%02x] := %02x\n', avr_regname(d), vd, avr_regname(r), vr, res);
                end;
-               SetReg(d, res);
+               SetGPR(d, res);
                fSREG[S_Z] := (res = 0);
                fSREG[S_N] := odd(res shr 7);
                fSREG[S_V] := false;
@@ -888,7 +898,7 @@ begin
                get_r_d_10(opcode, r, d, vd, vr);
                res := vd or vr;
                //fState('or %s[%02x], %s[%02x] := %02x\n', avr_regname(d), vd, avr_regname(r), vr, res);
-               SetReg(d, res);
+               SetGPR(d, res);
                fSREG[S_Z] := (res = 0);
                fSREG[S_N] := odd(res shr 7);
                fSREG[S_V] := false;
@@ -899,7 +909,7 @@ begin
                get_r_dd_10(opcode, r, d, vr);
                res := vr;
                //fState('mov %s, %s[%02x] := %02x\n', avr_regname(d), avr_regname(r), vr, res);
-               SetReg(d, res);
+               SetGPR(d, res);
             end;
             else
                InvalidOpcode();
@@ -924,7 +934,7 @@ begin
          vr := fData[r];
          res := byte(vr - k - ord(fSREG[S_C]));
          //fState('sbci %s[%02x], $%02x := %02x\n', avr_regname(r), fData[r], k, res);
-         SetReg(r, res);
+         SetGPR(r, res);
          if (res <> 0) then
             fSREG[S_Z] := false;
          fSREG[S_N] := odd(res shr 7);
@@ -937,7 +947,7 @@ begin
          vr := fData[r];
          res := byte(vr - k);
          //fState('subi %s[%02x], $%02x := %02x\n', avr_regname(r), fData[r], k, res);
-         SetReg(r, res);
+         SetGPR(r, res);
          fSREG[S_Z] := (res = 0);
          fSREG[S_N] := odd(res shr 7);
          fSREG[S_C] := (k > vr);
@@ -948,7 +958,7 @@ begin
          get_k_r16(opcode, r, k);
          res := fData[r] or k;
          //fState('ori %s[%02x], $%02x\n', avr_regname(r), fData[r], k);
-         SetReg(r, res);
+         SetGPR(r, res);
          fSREG[S_Z] := (res = 0);
          fSREG[S_N] := odd(res shr 7);
          fSREG[S_V] := false;
@@ -959,7 +969,7 @@ begin
          get_k_r16(opcode, r, k);
          res := fData[r] and k;
          //fState('andi %s[%02x], $%02x\n', avr_regname(r), fData[r], k);
-         SetReg(r, res);
+         SetGPR(r, res);
          fSREG[S_Z] := (res = 0);
          fSREG[S_N] := odd(res shr 7);
          fSREG[S_V] := false;
@@ -984,7 +994,7 @@ begin
                    q := q or $40;
 
                  if (opcode and $800) = 0 then // LDS
-                   SetReg(r, GetRAM(q))
+                   SetGPR(r, GetRAM(q))
                  else                          // STS
                    SetRAM(q, fData[r]);
                end
@@ -1001,7 +1011,7 @@ begin
                  else
                  begin
                     //fState('ld %s, (Z+%d[%04x]):=[%02x]\n', avr_regname(r), q, v+q, fData[v+q]);
-                    SetReg(r, GetRAM(v + q));
+                    SetGPR(r, GetRAM(v + q));
                  end;
                  Inc(cycle); // 2 cycles, 3 for tinyavr
                end
@@ -1020,7 +1030,7 @@ begin
                else
                begin
                   //fState('ld %s, (Y+%d[%04x]):=[%02x]\n', avr_regname(r), q, v+q, fData[v+q]);
-                  SetReg(r, GetRAM(v + q));
+                  SetGPR(r, GetRAM(v + q));
                end;
                cycle := cycle + 1; // 2 cycles, 3 for tinyavr
             end;
@@ -1077,8 +1087,8 @@ begin
                   SPM;
                   z := fData[R_ZL] or (fData[R_ZH] shl 8);
                   Inc(z);
-                  SetReg(R_ZH, z shr 8);
-                  SetReg(R_ZL, byte(z));
+                  SetGPR(R_ZH, z shr 8);
+                  SetGPR(R_ZL, byte(z));
                end;
                $9409, // IJMP Indirect jump 1001 0100 0000 1001
                $9419, // EIJMP Indirect jump 1001 0100 0001 1001 bit 4 is 'indirect'
@@ -1129,7 +1139,7 @@ begin
                   z := fData[R_ZL] or (fData[R_ZH] shl 8);
                   //fState('lpm %s, (Z[%04x])\n', avr_regname(0), z);
                   cycle := cycle + 2; // 3 cycles
-                  SetReg(0, fFLASH[z]);
+                  SetGPR(0, fFLASH[z]);
                end;
                $9408, $9418, $9428, $9438, $9448, $9458, $9468,
                $9478:
@@ -1154,7 +1164,7 @@ begin
                         x := (fFLASH[new_pc + 1] shl 8) or fFLASH[new_pc];
                         new_pc := (new_pc + 2) and fPCMask;
                         //fState('lds %s[%02x], $%04x\n', avr_regname(r), fData[r], x);
-                        SetReg(r, GetRAM(x));
+                        SetGPR(r, GetRAM(x));
                         Inc(cycle); // 2 cycles
                      end;
                      $9005,
@@ -1164,12 +1174,12 @@ begin
                         r := (opcode shr 4) and $1f;
                         op := opcode and 3;
                         //fState('lpm %s, (Z[%04x]%s)\n', avr_regname(r), z, opcode?'+':'');
-                        SetReg(r, fFLASH[z]);
+                        SetGPR(r, fFLASH[z]);
                         if (op = 1) then
                         begin
                            Inc(z);
-                           SetReg(R_ZH, z shr 8);
-                           SetReg(R_ZL, byte(z));
+                           SetGPR(R_ZH, z shr 8);
+                           SetGPR(R_ZL, byte(z));
                         end;
                         cycle := cycle + 2; // 3 cycles
                      end;
@@ -1182,13 +1192,13 @@ begin
                         r := (opcode shr 4) and $1f;
                         op := opcode and 3;
                         //fState('elpm %s, (Z[%02x:%04x]%s)\n', avr_regname(r), z shr 16, zand$ffff, opcode?'+':'');
-                        SetReg(r, fFLASH[z]);
+                        SetGPR(r, fFLASH[z]);
                         if (op = 3) then
                         begin
                            Inc(z);
                            SetReg(fRAMPZ, z shr 16);
-                           SetReg(R_ZH, z shr 8);
-                           SetReg(R_ZL, z);
+                           SetGPR(R_ZH, z shr 8);
+                           SetGPR(R_ZL, z);
                         end;
                         cycle := cycle + 2; // 3 cycles
                      end;
@@ -1211,11 +1221,11 @@ begin
                         Inc(cycle); // 2 cycles (1 for tinyavr, except with inc/dec 2)
                         if (op = 2) then
                            Dec(x);
-                        SetReg(res16, GetRAM(x));
+                        SetGPR(res16, GetRAM(x));
                         if (op = 1) then
                            Inc(x);
-                        SetReg(R_XH, x shr 8);
-                        SetReg(R_XL, byte(x));
+                        SetGPR(R_XH, x shr 8);
+                        SetGPR(R_XL, byte(x));
                      end;
                      $920c,
                      $920d,
@@ -1231,8 +1241,8 @@ begin
                         SetRAM(x, fData[r]);
                         if (op = 1) then
                            Inc(x);
-                        SetReg(R_XH, x shr 8);
-                        SetReg(R_XL, byte(x));
+                        SetGPR(R_XH, x shr 8);
+                        SetGPR(R_XL, byte(x));
                      end;
                      $9009,
                      $900a:
@@ -1244,11 +1254,11 @@ begin
                         Inc(cycle); // 2 cycles, except tinyavr
                         if (op = 2) then
                            Dec(y);
-                        SetReg(r, GetRAM(y));
+                        SetGPR(r, GetRAM(y));
                         if (op = 1) then
                            Inc(y);
-                        SetReg(R_YH, byte(y shr 8));
-                        SetReg(R_YL, byte(y));
+                        SetGPR(R_YH, byte(y shr 8));
+                        SetGPR(R_YL, byte(y));
                      end;
                      $9209,
                      $920a:
@@ -1263,8 +1273,8 @@ begin
                         SetRAM(y, fData[r]);
                         if (op = 1) then
                            Inc(y);
-                        SetReg(R_YH, byte(y shr 8));
-                        SetReg(R_YL, byte(y));
+                        SetGPR(R_YH, byte(y shr 8));
+                        SetGPR(R_YL, byte(y));
                      end;
                      $9200:
                      begin // STS not  Store Direct to fData Space, 32 bits
@@ -1286,11 +1296,11 @@ begin
                         ; // 2 cycles, except tinyavr
                         if (op = 2) then
                            Dec(z);
-                        SetReg(r, GetRAM(z));
+                        SetGPR(r, GetRAM(z));
                         if (op = 1) then
                            Inc(z);
-                        SetReg(R_ZH, byte(z shr 8));
-                        SetReg(R_ZL, byte(z));
+                        SetGPR(R_ZH, byte(z shr 8));
+                        SetGPR(R_ZL, byte(z));
                      end;
                      $9201,
                      $9202:
@@ -1305,13 +1315,13 @@ begin
                         SetRAM(z, fData[r]);
                         if (op = 1) then
                            Inc(z);
-                        SetReg(R_ZH, z shr 8);
-                        SetReg(R_ZL, byte(z));
+                        SetGPR(R_ZH, z shr 8);
+                        SetGPR(R_ZL, byte(z));
                      end;
                      $900f:
                      begin // POP 1001 000d dddd 1111
                         r := (opcode shr 4) and $1f;
-                        SetReg(r, Pop8());
+                        SetGPR(r, Pop8());
                         //fState('pop %s (@%04x)[%02x]\n', avr_regname(r), sp, fData[sp]);
                         Inc(cycle);
                      end;
@@ -1327,7 +1337,7 @@ begin
                         r := (opcode shr 4) and $1f;
                         res := $ff - fData[r];
                         //fState('com %s[%02x] := %02x\n', avr_regname(r), fData[r], res);
-                        SetReg(r, res);
+                        SetGPR(r, res);
                         fSREG[S_Z] := (res = 0);
                         fSREG[S_N] := (res shr 7)<>0;
                         fSREG[S_V] := false;
@@ -1340,7 +1350,7 @@ begin
                         rd := fData[r];
                         res := byte($00 - rd);
                         //fState('neg %s[%02x] := %02x\n', avr_regname(r), rd, res);
-                        SetReg(r, res);
+                        SetGPR(r, res);
                         fSREG[S_H] := odd((res shr 3) or (rd shr 3));
                         fSREG[S_Z] := (res = 0);
                         fSREG[S_N] := (res shr 7)<>0;
@@ -1353,14 +1363,14 @@ begin
                         r := (opcode shr 4) and $1f;
                         res := (fData[r] shr 4) or byte(fData[r] shl 4);
                         //fState('swap %s[%02x] := %02x\n', avr_regname(r), fData[r], res);
-                        SetReg(r, res);
+                        SetGPR(r, res);
                      end;
                      $9403:
                      begin // INC – Increment
                         r := (opcode shr 4) and $1f;
                         res := byte(fData[r] + 1);
                         //fState('inc %s[%02x] := %02x\n', avr_regname(r), fData[r], res);
-                        SetReg(r, res);
+                        SetGPR(r, res);
                         fSREG[S_Z] := (res = 0);
                         fSREG[S_N] := (res shr 7)<>0;
                         fSREG[S_V] := (res = $80);
@@ -1372,7 +1382,7 @@ begin
                         vr := fData[r];
                         res := (vr shr 1) or (vr and $80);
                         //fState('asr %s[%02x]\n', avr_regname(r), vr);
-                        SetReg(r, res);
+                        SetGPR(r, res);
                         fSREG[S_Z] := (res = 0);
                         fSREG[S_C] := odd(vr);
                         fSREG[S_N] := (res shr 7)<>0;
@@ -1385,7 +1395,7 @@ begin
                         vr := fData[r];
                         res := vr shr 1;
                         //fState('lsr %s[%02x]\n', avr_regname(r), vr);
-                        SetReg(r, res);
+                        SetGPR(r, res);
                         fSREG[S_Z] := (res = 0);
                         fSREG[S_C] := odd(vr);
                         fSREG[S_N] := false;
@@ -1401,7 +1411,7 @@ begin
                         else
                            res := vr shr 1;
                         //fState('ror %s[%02x]\n', avr_regname(r), vr);
-                        SetReg(r, res);
+                        SetGPR(r, res);
                         fSREG[S_Z] := (res = 0);
                         fSREG[S_C] := odd(vr);
                         fSREG[S_N] := (res shr 7)<>0;
@@ -1413,7 +1423,7 @@ begin
                         r := (opcode shr 4) and $1f;
                         res := byte(fData[r] - 1);
                         //fState('dec %s[%02x] := %02x\n', avr_regname(r), fData[r], res);
-                        SetReg(r, res);
+                        SetGPR(r, res);
                         fSREG[S_Z] := (res = 0);
                         fSREG[S_N] := (res shr 7)<>0;
                         fSREG[S_V] := (res = $7f);
@@ -1463,8 +1473,8 @@ begin
                               res32 := rdl or (rdh shl 8);
                               //fState('adiw %s:%s[%04x], $%02x\n', avr_regname(r), avr_regname(r+1), res32, k);
                               res32 := res32 + k;
-                              SetReg(r + 1, byte(res32 shr 8));
-                              SetReg(r, byte(res32));
+                              SetGPR(r + 1, byte(res32 shr 8));
+                              SetGPR(r, byte(res32));
                               fSREG[S_V] := (not odd(rdh shr 7)) and (odd(res32 shr 15));
                               fSREG[S_Z] := ((res32 and $ffff) = 0);
                               fSREG[S_N] := odd(res32 shr 15);
@@ -1481,8 +1491,8 @@ begin
                               res32 := rdl or (rdh shl 8);
                               //fState('sbiw %s:%s[%04x], $%02x\n', avr_regname(r), avr_regname(r+1), res, k);
                               res32 := longword(integer(res32) - k);
-                              SetReg(r + 1, byte(res32 shr 8));
-                              SetReg(r, byte(res32));
+                              SetGPR(r + 1, byte(res32 shr 8));
+                              SetGPR(r, byte(res32));
                               fSREG[S_V] := odd(rdh shr 7) and (odd(not (res32 shr 15)));
                               fSREG[S_Z] := ((res32 and $ffff) = 0);
                               fSREG[S_N] := odd(res32 shr 15);
@@ -1556,8 +1566,8 @@ begin
                                     res16 := smallint(vd * vr);
                                     //fState('mul %s[%02x], %s[%02x] := %04x\n', avr_regname(d), vd, avr_regname(r), vr, res);
                                     Inc(cycle);
-                                    SetReg(0, byte(res16));
-                                    SetReg(1, byte(res16 shr 8));
+                                    SetGPR(0, byte(res16));
+                                    SetGPR(1, byte(res16 shr 8));
                                     fSREG[S_Z] := (res16 = 0);
                                     fSREG[S_C] := (res16 shr 15)<>0;
                                  end;
@@ -1585,7 +1595,7 @@ begin
                r := (opcode shr 4) and $1f;
                d := ((((opcode shr 9) and 3) shl 4) or ((opcode) and $f)) + fIoStart;
                //fState('in %s, %s[%02x]\n', avr_regname(r), avr_regname(A), fData[A]);
-               SetReg(r, GetRAM(d));
+               SetGPR(r, GetRAM(d));
             end;
             else
                InvalidOpcode();
@@ -1622,7 +1632,7 @@ begin
          d := 16 + ((opcode shr 4) and $f);
          k := ((opcode and $0f00) shr 4) or (opcode and $f);
          //fState('ldi %s, $%02x\n', avr_regname(d), k);
-         SetReg(d, k);
+         SetGPR(d, k);
       end;
       $f000:
       begin
@@ -1663,7 +1673,7 @@ begin
                   else
                      v := (fData[r] and (not (1 shl s))) or 0;
                   //fState('bld %s[%02x], $%02x := %02x\n', avr_regname(r), fData[r], 1 shl s, v);
-                  SetReg(r, v);
+                  SetGPR(r, v);
                end
                else
                   InvalidOpcode();
