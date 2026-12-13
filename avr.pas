@@ -406,8 +406,11 @@ end;
 
 procedure TAvr.SetSP(sp: word);
 begin
-   SetReg(R_SPL+fIoStart, byte(sp));
-   SetReg(R_SPH+fIoStart, byte(sp shr 8));
+   // SPL/SPH are plain storage: no avrsim special register or peripheral
+   // is mapped there, so skip the SetReg/SetIO dispatch (hot path for
+   // every push, pop, call and return).
+   fData[R_SPL+fIoStart] := byte(sp);
+   fData[R_SPH+fIoStart] := byte(sp shr 8);
 end;
 
 {
@@ -480,18 +483,23 @@ begin
 end;
 
 procedure TAvr.Push16(v: word);
+var
+   sp: word;
 begin
-   Push8(byte(v));
-   Push8(byte(v shr 8));
+   sp := GetSP();
+   SetRAM(sp, byte(v));
+   SetRAM(word(sp - 1), byte(v shr 8));
+   SetSP(word(sp - 2));
 end;
 
 function TAvr.Pop16(): word;
 var
-   res: word;
+   sp: word;
 begin
-   res := Pop8() shl 8;
-   res := res or Pop8();
-   Result := res;
+   sp := GetSP();
+   Result := GetRAM(word(sp + 1)) shl 8;
+   Result := Result or GetRAM(word(sp + 2));
+   SetSP(word(sp + 2));
 end;
 
 procedure TAvr.Push24(v: dword);
