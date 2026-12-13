@@ -333,7 +333,7 @@ end;
 function TAvr.GetIO(r: word; var v: byte): boolean;
 begin
   Result := true;
-  if Assigned(fIORegisterToPeripheralReference[r]) then
+  if (r < length(fIORegisterToPeripheralReference)) and Assigned(fIORegisterToPeripheralReference[r]) then
     fIORegisterToPeripheralReference[r].readIO(r, v)
   else
   begin
@@ -361,7 +361,7 @@ begin
       48..51: write(hexstr(v,2));
       52: StopOnJmpCallToZero:=v<>0;
    else
-      if Assigned(fIORegisterToPeripheralReference[r]) then
+      if (r < length(fIORegisterToPeripheralReference)) and Assigned(fIORegisterToPeripheralReference[r]) then
         fIORegisterToPeripheralReference[r].writeIO(r, v)
       else
         result := false;
@@ -1956,8 +1956,9 @@ begin
    fIoStart := 32;      // previous hardcoded value, change for avrxmega or AVRrc
 
    fEEPROM := TEEPROM.Create(self, AEEPROMSize);
-   // This also includes 32 core registers...
-   SetLength(fIORegisterToPeripheralReference, fSRamStart - fIoStart);
+   // Indexed by data address, so it also covers the 32 core registers.
+   // ramStart can still change later, hence the length checks on access.
+   SetLength(fIORegisterToPeripheralReference, fSRamStart);
    fEEPROM.registerIORegisters(tmpArray);
    for i := low(tmpArray) to high(tmpArray) do
      if (tmpArray[i] < fSRamStart) and (tmpArray[i] >= IoStart) then
